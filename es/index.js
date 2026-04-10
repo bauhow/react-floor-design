@@ -3,6 +3,7 @@ import Translator from './translator/translator';
 import * as Models from './models';
 import reducer from './reducers/reducer';
 import ReactPlanner from './react-planner';
+import { createPlannerStore } from './store/createPlannerStore';
 import Plugins from './plugins/export';
 import * as ReactPlannerConstants from './constants';
 import * as ReactPlannerSharedStyle from './shared-style';
@@ -13,4 +14,4 @@ import ReactPlannerClasses from './class/export';
 import ElementsFactories from './catalog/factories/export';
 import ReactPlannerUtils from './utils/export';
 
-export { Catalog, Translator, Models, reducer, ReactPlanner, Plugins, ReactPlannerConstants, ReactPlannerSharedStyle, ReactPlannerComponents, ReactPlannerActions, ReactPlannerReducers, ReactPlannerClasses, ElementsFactories, ReactPlannerUtils };
+export { Catalog, Translator, Models, reducer, ReactPlanner, createPlannerStore, Plugins, ReactPlannerConstants, ReactPlannerSharedStyle, ReactPlannerComponents, ReactPlannerActions, ReactPlannerReducers, ReactPlannerClasses, ElementsFactories, ReactPlannerUtils };
