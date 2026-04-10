@@ -3,7 +3,7 @@ const path = require('path');
 const webpack = require('webpack');
 
 const PAGE_TITLE = 'React Planner';
-const VENDORS_LIBRARIES = ['immutable', 'react', 'react-dom', 'react-redux', 'redux', 'three'];
+const VENDORS_LIBRARIES = ['immutable', 'react', 'react-dom', 'zustand', 'three'];
 
 module.exports = (env, self) => {
   let isProduction = self.hasOwnProperty('mode') ? ( self.mode === 'production' ) : true;

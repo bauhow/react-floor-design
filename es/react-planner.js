@@ -12,8 +12,6 @@ function _inherits(subClass, superClass) { if (typeof superClass !== "function" 
 
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
-import { bindActionCreators } from 'redux';
-import { connect } from 'react-redux';
 
 import Translator from './translator/translator';
 import Catalog from './catalog/catalog';
@@ -21,6 +19,7 @@ import actions from './actions/export';
 import { objectsMap } from './utils/objects-utils';
 import { ToolbarComponents, Content, SidebarComponents, FooterBarComponents } from './components/export';
 import { VERSION } from './version';
+import { createPlannerStore } from './store/createPlannerStore';
 import './styles/export';
 
 var Toolbar = ToolbarComponents.Toolbar;
@@ -37,13 +36,25 @@ var wrapperStyle = {
   flexFlow: 'row nowrap'
 };
 
+var defaultStateExtractor = function defaultStateExtractor(state) {
+  return state;
+};
+
 var ReactPlanner = function (_Component) {
   _inherits(ReactPlanner, _Component);
 
-  function ReactPlanner() {
+  function ReactPlanner(props) {
     _classCallCheck(this, ReactPlanner);
 
-    return _possibleConstructorReturn(this, (ReactPlanner.__proto__ || Object.getPrototypeOf(ReactPlanner)).apply(this, arguments));
+    var _this = _possibleConstructorReturn(this, (ReactPlanner.__proto__ || Object.getPrototypeOf(ReactPlanner)).call(this, props));
+
+    _this.plannerStore = props.plannerStore != null ? props.plannerStore : createPlannerStore(props.initialPlannerState);
+    var stateExtractor = props.stateExtractor;
+
+    _this.state = {
+      extractedState: stateExtractor(_this.plannerStore.getState())
+    };
+    return _this;
   }
 
   _createClass(ReactPlanner, [{
@@ -52,65 +63,124 @@ var ReactPlanner = function (_Component) {
       var _this2 = this;
 
       return _extends({}, objectsMap(actions, function (actionNamespace) {
-        return _this2.props[actionNamespace];
+        return _this2.plannerStore[actionNamespace];
       }), {
         translator: this.props.translator,
         catalog: this.props.catalog
       });
     }
   }, {
-    key: 'componentWillMount',
-    value: function componentWillMount() {
-      var store = this.context.store;
+    key: 'componentDidMount',
+    value: function componentDidMount() {
+      var _this3 = this;
+
       var _props = this.props,
-          projectActions = _props.projectActions,
-          catalog = _props.catalog,
           stateExtractor = _props.stateExtractor,
+          catalog = _props.catalog,
           plugins = _props.plugins;
 
       plugins.forEach(function (plugin) {
-        return plugin(store, stateExtractor);
+        return plugin(_this3.plannerStore, stateExtractor);
       });
-      projectActions.initCatalog(catalog);
+      this.plannerStore.projectActions.initCatalog(catalog);
+      this.unsubscribe = this.plannerStore.subscribe(function () {
+        var next = stateExtractor(_this3.plannerStore.getState());
+        if (next !== _this3.state.extractedState) {
+          _this3.setState({ extractedState: next });
+        }
+      });
+      var _props2 = this.props,
+          locale = _props2.locale,
+          translator = _props2.translator;
+
+      if (locale) {
+        translator.setLocale(locale);
+      }
     }
   }, {
-    key: 'componentWillReceiveProps',
-    value: function componentWillReceiveProps(nextProps) {
-      var stateExtractor = nextProps.stateExtractor,
-          state = nextProps.state,
-          projectActions = nextProps.projectActions,
-          catalog = nextProps.catalog;
+    key: 'componentWillUnmount',
+    value: function componentWillUnmount() {
+      if (this.unsubscribe) {
+        this.unsubscribe();
+      }
+    }
+  }, {
+    key: 'componentDidUpdate',
+    value: function componentDidUpdate(prevProps) {
+      var _this4 = this;
 
-      var plannerState = stateExtractor(state);
+      var _props3 = this.props,
+          stateExtractor = _props3.stateExtractor,
+          catalog = _props3.catalog,
+          locale = _props3.locale,
+          translator = _props3.translator,
+          plugins = _props3.plugins;
+
+      if (locale !== prevProps.locale && locale) {
+        translator.setLocale(locale);
+      }
+      if (prevProps.plannerStore !== this.props.plannerStore) {
+        if (this.unsubscribe) {
+          this.unsubscribe();
+        }
+        this.plannerStore = this.props.plannerStore != null ? this.props.plannerStore : createPlannerStore(this.props.initialPlannerState);
+        plugins.forEach(function (plugin) {
+          return plugin(_this4.plannerStore, stateExtractor);
+        });
+        this.plannerStore.projectActions.initCatalog(catalog);
+        this.unsubscribe = this.plannerStore.subscribe(function () {
+          var next = stateExtractor(_this4.plannerStore.getState());
+          if (next !== _this4.state.extractedState) {
+            _this4.setState({ extractedState: next });
+          }
+        });
+        this.setState({
+          extractedState: stateExtractor(this.plannerStore.getState())
+        });
+        return;
+      }
+      if (prevProps.stateExtractor !== stateExtractor) {
+        this.setState({
+          extractedState: stateExtractor(this.plannerStore.getState())
+        });
+      }
+      var plannerState = stateExtractor(this.plannerStore.getState());
       var catalogReady = plannerState.getIn(['catalog', 'ready']);
       if (!catalogReady) {
-        projectActions.initCatalog(catalog);
+        this.plannerStore.projectActions.initCatalog(catalog);
       }
     }
   }, {
     key: 'render',
     value: function render() {
-      var _props2 = this.props,
-          width = _props2.width,
-          height = _props2.height,
-          state = _props2.state,
-          stateExtractor = _props2.stateExtractor,
-          props = _objectWithoutProperties(_props2, ['width', 'height', 'state', 'stateExtractor']);
+      var _props4 = this.props,
+          width = _props4.width,
+          height = _props4.height,
+          stateExtractor = _props4.stateExtractor,
+          props = _objectWithoutProperties(_props4, ['width', 'height', 'stateExtractor']);
+
+      void stateExtractor;
 
       var contentW = width - toolbarW - sidebarW;
       var toolbarH = height - footerBarH;
       var contentH = height - footerBarH;
       var sidebarH = height - footerBarH;
 
-      var extractedState = stateExtractor(state);
+      var extractedState = this.state.extractedState;
 
       return React.createElement(
         'div',
         { style: _extends({}, wrapperStyle, { height: height }) },
         React.createElement(Toolbar, _extends({ width: toolbarW, height: toolbarH, state: extractedState }, props)),
-        React.createElement(Content, _extends({ width: contentW, height: contentH, state: extractedState }, props, { onWheel: function onWheel(event) {
+        React.createElement(Content, _extends({
+          width: contentW,
+          height: contentH,
+          state: extractedState
+        }, props, {
+          onWheel: function onWheel(event) {
             return event.preventDefault();
-          } })),
+          }
+        })),
         React.createElement(Sidebar, _extends({ width: sidebarW, height: sidebarH, state: extractedState }, props)),
         React.createElement(FooterBar, _extends({ width: width, height: footerBarH, state: extractedState }, props))
       );
@@ -129,16 +199,19 @@ ReactPlanner.propTypes = {
   autosaveDelay: PropTypes.number,
   width: PropTypes.number.isRequired,
   height: PropTypes.number.isRequired,
-  stateExtractor: PropTypes.func.isRequired,
+  stateExtractor: PropTypes.func,
+  plannerStore: PropTypes.shape({
+    dispatch: PropTypes.func.isRequired,
+    getState: PropTypes.func.isRequired,
+    subscribe: PropTypes.func.isRequired
+  }),
+  initialPlannerState: PropTypes.object,
+  locale: PropTypes.string,
   toolbarButtons: PropTypes.array,
   sidebarComponents: PropTypes.array,
   footerbarComponents: PropTypes.array,
   customContents: PropTypes.object,
   softwareSignature: PropTypes.string
-};
-
-ReactPlanner.contextTypes = {
-  store: PropTypes.object.isRequired
 };
 
 ReactPlanner.childContextTypes = _extends({}, objectsMap(actions, function () {
@@ -157,20 +230,8 @@ ReactPlanner.defaultProps = {
   toolbarButtons: [],
   sidebarComponents: [],
   footerbarComponents: [],
-  customContents: {}
+  customContents: {},
+  stateExtractor: defaultStateExtractor
 };
 
-//redux connect
-function mapStateToProps(reduxState) {
-  return {
-    state: reduxState
-  };
-}
-
-function mapDispatchToProps(dispatch) {
-  return objectsMap(actions, function (actionNamespace) {
-    return bindActionCreators(actions[actionNamespace], dispatch);
-  });
-}
-
-export default connect(mapStateToProps, mapDispatchToProps)(ReactPlanner);
+export default ReactPlanner;
